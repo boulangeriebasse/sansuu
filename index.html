@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算数チャレンジ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-zoom-in { animation: zoomIn 0.5s ease-out forwards; }
+        
+        /* 16進数カラーの微調整 */
+        .bg-blue-50 { background-color: #eff6ff; }
+        .bg-blue-100 { background-color: #dbeafe; }
+    </style>
+</head>
+<body class="bg-blue-50 font-sans text-gray-900 min-h-screen flex items-center justify-center p-0 sm:p-4">
+
+    <div id="app-container" class="w-full max-w-lg bg-white sm:bg-blue-100/50 min-h-screen sm:min-h-0 sm:h-[750px] sm:rounded-[3rem] shadow-2xl overflow-hidden relative border-0 sm:border-8 border-white flex flex-col">
+        <!-- コンテンツがここに挿入されます -->
+        <div id="app-content" class="flex-grow flex flex-col justify-center overflow-y-auto"></div>
+        
+        <!-- Footer -->
+        <div class="absolute bottom-4 left-0 right-0 text-center text-xs text-blue-300 pointer-events-none">
+            Math Quiz for Elementary School
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let state = {
+            gameState: 'home', // home, playing, result
+            level: 1,
+            question: { text: '', answer: 0 },
+            userAnswer: '',
+            score: 0,
+            questionNumber: 1,
+            feedback: null, // 'correct', 'wrong', null
+            totalQuestions: 10
+        };
+
+        // --- Icons ---
+        const TrophyIcon = () => `
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-500 mx-auto mb-4">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            </svg>`;
+
+        const StarIcon = (filled) => `
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="${filled ? "#EAB308" : "none"}" stroke="#EAB308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>`;
+
+        // --- Logic ---
+        function generateQuestion(grade) {
+            let num1, num2, op, answer;
+            switch (grade) {
+                case 1:
+                    op = Math.random() > 0.5 ? '+' : '-';
+                    if (op === '+') {
+                        num1 = Math.floor(Math.random() * 9) + 1;
+                        num2 = Math.floor(Math.random() * (10 - num1)) + 1;
+                        answer = num1 + num2;
+                    } else {
+                        num1 = Math.floor(Math.random() * 9) + 2;
+                        num2 = Math.floor(Math.random() * (num1 - 1)) + 1;
+                        answer = num1 - num2;
+                    }
+                    break;
+                case 2:
+                    const type2 = Math.floor(Math.random() * 3);
+                    if (type2 === 0) {
+                        num1 = Math.floor(Math.random() * 50) + 10;
+                        num2 = Math.floor(Math.random() * 40) + 10;
+                        op = '+'; answer = num1 + num2;
+                    } else if (type2 === 1) {
+                        num1 = Math.floor(Math.random() * 80) + 20;
+                        num2 = Math.floor(Math.random() * (num1 - 10)) + 10;
+                        op = '-'; answer = num1 - num2;
+                    } else {
+                        num1 = Math.floor(Math.random() * 9) + 1;
+                        num2 = Math.floor(Math.random() * 9) + 1;
+                        op = '×'; answer = num1 * num2;
+                    }
+                    break;
+                case 3:
+                    const type3 = Math.floor(Math.random() * 2);
+                    if (type3 === 0) {
+                        num1 = Math.floor(Math.random() * 20) + 2;
+                        num2 = Math.floor(Math.random() * 9) + 1;
+                        op = '×'; answer = num1 * num2;
+                    } else {
+                        num2 = Math.floor(Math.random() * 8) + 2;
+                        answer = Math.floor(Math.random() * 9) + 1;
+                        num1 = num2 * answer;
+                        op = '÷';
+                    }
+                    break;
+                case 4:
+                    const type4 = Math.floor(Math.random() * 2);
+                    if (type4 === 0) {
+                        num1 = Math.floor(Math.random() * 90) + 10;
+                        num2 = Math.floor(Math.random() * 20) + 2;
+                        op = '×'; answer = num1 * num2;
+                    } else {
+                        num2 = Math.floor(Math.random() * 15) + 2;
+                        answer = Math.floor(Math.random() * 20) + 2;
+                        num1 = num2 * answer;
+                        op = '÷';
+                    }
+                    break;
+                default:
+                    const type5 = Math.floor(Math.random() * 4);
+                    if (type5 === 0) { num1 = Math.floor(Math.random() * 200); num2 = Math.floor(Math.random() * 200); op = '+'; answer = num1 + num2; }
+                    else if (type5 === 1) { num1 = Math.floor(Math.random() * 300); num2 = Math.floor(Math.random() * 150); op = '-'; answer = num1 - num2; }
+                    else if (type5 === 2) { num1 = Math.floor(Math.random() * 50); num2 = Math.floor(Math.random() * 15); op = '×'; answer = num1 * num2; }
+                    else { num2 = Math.floor(Math.random() * 25) + 2; answer = Math.floor(Math.random() * 30) + 2; num1 = num2 * answer; op = '÷'; }
+            }
+            state.question = { text: `${num1} ${op} ${num2}`, answer: answer };
+            state.userAnswer = '';
+            state.feedback = null;
+            render();
+        }
+
+        function startGame(level) {
+            state.level = level;
+            state.score = 0;
+            state.questionNumber = 1;
+            state.gameState = 'playing';
+            generateQuestion(level);
+        }
+
+        function handleInput(val) {
+            if (state.feedback) return;
+            if (val === 'C') {
+                state.userAnswer = '';
+            } else if (state.userAnswer.length < 5) {
+                state.userAnswer += val;
+            }
+            render();
+        }
+
+        function submitAnswer() {
+            if (state.userAnswer === '' || state.feedback) return;
+
+            const isCorrect = parseInt(state.userAnswer) === state.question.answer;
+            if (isCorrect) {
+                state.score++;
+                state.feedback = 'correct';
+            } else {
+                state.feedback = 'wrong';
+            }
+            render();
+
+            setTimeout(() => {
+                if (state.questionNumber < state.totalQuestions) {
+                    state.questionNumber++;
+                    generateQuestion(state.level);
+                } else {
+                    state.gameState = 'result';
+                    render();
+                }
+            }, 1500);
+        }
+
+        // --- View Rendering ---
+        function render() {
+            const container = document.getElementById('app-content');
+            
+            if (state.gameState === 'home') {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center p-6 space-y-8 animate-fade-in">
+                        <div class="text-center">
+                            <h1 class="text-4xl font-bold text-blue-600 mb-2">算数チャレンジ</h1>
+                            <p class="text-gray-600">きみの学年をえらんでね！</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 w-full max-w-md">
+                            ${[1, 2, 3, 4, 5, 6].map(g => `
+                                <button onclick="startGame(${g})" class="bg-white border-4 border-blue-400 hover:bg-blue-50 transition-all rounded-2xl p-6 text-2xl font-bold text-blue-700 shadow-lg active:scale-95">
+                                    ${g}年生
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (state.gameState === 'playing') {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center p-4 max-w-md mx-auto h-full space-y-6 w-full">
+                        <div class="w-full">
+                            <div class="flex justify-between items-end mb-2">
+                                <span class="text-lg font-bold text-blue-600">だい ${state.questionNumber} もん</span>
+                                <span class="text-sm text-gray-500">${state.questionNumber} / ${state.totalQuestions}</span>
+                            </div>
+                            <div class="w-full bg-gray-200 h-4 rounded-full overflow-hidden">
+                                <div class="bg-blue-500 h-full transition-all duration-300" style="width: ${(state.questionNumber / state.totalQuestions) * 100}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="relative w-full bg-white rounded-3xl shadow-xl p-8 flex flex-col items-center justify-center min-h-[180px] border-4 transition-colors ${
+                            state.feedback === 'correct' ? 'border-green-400 bg-green-50' : 
+                            state.feedback === 'wrong' ? 'border-red-400 bg-red-50' : 'border-gray-100'
+                        }">
+                            <div class="text-5xl font-black text-gray-800 tracking-wider mb-4">
+                                ${state.question.text} = ?
+                            </div>
+                            <div class="text-4xl font-mono min-h-[1.5em] flex items-center justify-center bg-gray-50 rounded-lg px-6 py-2 border-2 border-dashed border-gray-300 w-full max-w-[200px]">
+                                ${state.userAnswer || '<span class="text-gray-300">?</span>'}
+                            </div>
+
+                            ${state.feedback ? `
+                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    ${state.feedback === 'correct' ? 
+                                        '<div class="text-green-500 text-8xl font-bold animate-bounce opacity-80">○</div>' : 
+                                        '<div class="text-red-500 text-8xl font-bold animate-ping opacity-80">×</div>'
+                                    }
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3 w-full">
+                            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0].map(num => `
+                                <button onclick="handleInput('${num}')" class="h-16 rounded-xl text-2xl font-bold shadow-md active:scale-95 transition-all ${
+                                    num === 'C' ? 'bg-red-100 text-red-600' : 'bg-white text-gray-700 border-b-4 border-gray-200'
+                                }">
+                                    ${num}
+                                </button>
+                            `).join('')}
+                            <button onclick="submitAnswer()" ${!state.userAnswer || state.feedback ? 'disabled' : ''} 
+                                class="bg-blue-500 text-white rounded-xl text-xl font-bold shadow-lg active:scale-95 disabled:opacity-50 transition-all border-b-4 border-blue-700">
+                                こたえる
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (state.gameState === 'result') {
+                const getMessage = () => {
+                    if (state.score === 10) return "パーフェクト！てんさいだね！";
+                    if (state.score >= 8) return "すごい！よくがんばったね！";
+                    if (state.score >= 5) return "いいかんじ！次はもっと上をめざそう！";
+                    return "もういちど、チャレンジしてみよう！";
+                };
+
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center p-6 space-y-8 text-center animate-zoom-in">
+                        ${TrophyIcon()}
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-800">けっか発表！</h2>
+                            <div class="text-6xl font-black text-blue-600 my-4">
+                                ${state.score * 10}<span class="text-2xl ml-1">点</span>
+                            </div>
+                            <p class="text-xl font-medium text-gray-600">${getMessage()}</p>
+                        </div>
+
+                        <div class="flex space-x-2">
+                            ${[1, 2, 3, 4, 5].map(i => StarIcon(i <= Math.ceil(state.score / 2))).join('')}
+                        </div>
+
+                        <div class="flex flex-col space-y-4 w-full max-w-xs">
+                            <button onclick="startGame(${state.level})" class="bg-blue-500 text-white rounded-2xl py-4 text-xl font-bold shadow-lg hover:bg-blue-600 transition-all">
+                                もういちど遊ぶ
+                            </button>
+                            <button onclick="state.gameState='home'; render();" class="bg-white border-2 border-gray-200 text-gray-600 rounded-2xl py-4 text-xl font-bold shadow-sm hover:bg-gray-50 transition-all">
+                                メニューにもどる
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // 初期表示
+        window.onload = render;
+    </script>
+</body>
+</html>
